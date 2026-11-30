@@ -17,6 +17,7 @@ class UnregisterTests(unittest.TestCase):
         self.activities_patch.start()
         self.addCleanup(self.activities_patch.stop)
         self.client = TestClient(app)
+        self.addCleanup(self.client.close)
 
     def test_unregister_removes_student_and_preserves_others(self):
         response = self.client.delete(
@@ -37,6 +38,16 @@ class UnregisterTests(unittest.TestCase):
 
         self.assertEqual(missing_activity.status_code, 404)
         self.assertEqual(missing_student.status_code, 404)
+        self.assertEqual(
+            activities["Chess Club"]["participants"],
+            ["student@example.com", "other@example.com", "student@example.com"],
+        )
+
+    def test_unregister_requires_email(self):
+        response = self.client.delete("/activities/Chess%20Club/signup")
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"][0]["loc"], ["query", "email"])
         self.assertEqual(
             activities["Chess Club"]["participants"],
             ["student@example.com", "other@example.com", "student@example.com"],
